@@ -2,6 +2,8 @@
 
 ![Retail Journey Friction & Recovery AI Cover](assets/cover.png)
 
+🚀 **Live Deployed App:** [Launch Retail Journey Friction & Recovery AI on Streamlit](https://retail-journey-friction-ai-34ncaf3d2nahb6aldmipkh.streamlit.app/)
+
 An interactive **Streamlit** dashboard and 7-model Machine Learning / NLP / Reinforcement Learning pipeline that detects e-commerce customer journey friction across clickstream, checkout, payment, delivery, and support chat data, predicts abandonment/return risk, explains root causes, and recommends recovery actions.
 
 ---
@@ -97,7 +99,29 @@ Core dependencies (defined in [`requirements.txt`](requirements.txt) for fast lo
 
 ---
 
+## How to Use the Datasets
+
+### 1. Default Preloaded Mode
+- Out of the box, the app automatically loads [`data/clickstream_orders.csv`](data/clickstream_orders.csv) and [`data/chat_transcripts.csv`](data/chat_transcripts.csv) (`20` retail sessions: `SES_901`–`SES_920`) on startup.
+- Use the **Select Session** dropdown in **Tab 1** to inspect any session's journey trajectory, NLP feedback theme, ensemble risk score, explanation, and recommended recovery action.
+
+### 2. Uploading Datasets in the Web App (Sidebar)
+You can test with the sample files in `data/` or your own custom CSV files via the left sidebar (**FR-1: Data Ingestion**):
+1. Click **Browse files** under **Upload Clickstream & Orders (.csv)** and select [`data/clickstream_orders.csv`](data/clickstream_orders.csv) (or your own orders CSV).
+2. *(Optional)* Click **Browse files** under **Upload Chat Transcripts (.csv)** and select [`data/chat_transcripts.csv`](data/chat_transcripts.csv) (or your own chats CSV). If omitted, sessions default to `"No chat interaction."`.
+3. The dashboard automatically runs the 7-model pipeline (`FR-2` → `FR-8`) and refreshes all KPI cards, charts, and tables.
+
+### 3. Expected CSV Schemas (for Custom Datasets)
+- **Clickstream & Orders CSV (`clickstream_orders.csv`)** — required columns:
+  `raw_customer_id`, `customer_first_name`, `session_id`, `product`, `category`, `cart_value_inr`, `pages_viewed`, `time_on_checkout_sec`, `pincode`, `delivery_eta_days`, `payment_method`, `payment_status`, `order_status`
+- **Chat Transcripts CSV (`chat_transcripts.csv`)** — required columns:
+  `session_id`, `chat_transcript` (joined to orders via `session_id`)
+
+---
+
 ## Deploying on Streamlit Community Cloud
+
+**Live Deployment:** [https://retail-journey-friction-ai-34ncaf3d2nahb6aldmipkh.streamlit.app/](https://retail-journey-friction-ai-34ncaf3d2nahb6aldmipkh.streamlit.app/)
 
 1. Push this repository to GitHub (`https://github.com/teja866/retail-journey-friction-ai.git`).
 2. Go to [share.streamlit.io](https://share.streamlit.io/) and click **New app**.
