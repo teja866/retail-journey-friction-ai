@@ -1,5 +1,7 @@
 # Retail Journey Friction & Recovery AI (`retail-journey-friction-ai`)
 
+![Retail Journey Friction & Recovery AI Cover](assets/cover.png)
+
 An interactive **Streamlit** dashboard and 7-model Machine Learning / NLP / Reinforcement Learning pipeline that detects e-commerce customer journey friction across clickstream, checkout, payment, delivery, and support chat data, predicts abandonment/return risk, explains root causes, and recommends recovery actions.
 
 ---
