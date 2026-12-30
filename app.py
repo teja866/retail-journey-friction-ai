@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -38,15 +40,29 @@ st.set_page_config(
 
 st.markdown("""
     <style>
-    .block-container { padding-top: 3.5rem; padding-bottom: 2rem; }
-    .header-title { font-size: 1.7rem; font-weight: 700; color: #111827; margin-bottom: 0.1rem; }
-    .header-sub { font-size: 0.88rem; color: #4b5563; margin-bottom: 0.8rem; }
-    .tcs-badge { text-align: right; font-weight: 800; font-size: 1.4rem; background: linear-gradient(90deg, #e11d48, #2563eb); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .block-container {
+        padding: 2.75rem 2rem 2rem 2rem;
+        max-width: 100%;
+    }
+    [data-testid="stHorizontalBlock"] {
+        align-items: stretch;
+    }
+    [data-testid="stHorizontalBlock"] [data-testid="stVerticalBlockBorderWrapper"] {
+        height: 100%;
+    }
+    [data-testid="stButton"] button {
+        white-space: normal;
+        min-height: 2.6rem;
+        line-height: 1.25;
+    }
+    .header-title { font-size: clamp(1.35rem, 2vw, 1.7rem); font-weight: 700; color: #111827; margin-bottom: 0.1rem; line-height: 1.25; }
+    .header-sub { font-size: 0.88rem; color: #4b5563; margin-bottom: 0.6rem; }
+    .tcs-badge { text-align: right; font-weight: 800; font-size: 1.5rem; background: linear-gradient(90deg, #e11d48, #2563eb); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .stage-pill { display: inline-block; background: #eff6ff; color: #1d4ed8; font-weight: 600; font-size: 0.74rem; padding: 3px 8px; border-radius: 12px; border: 1px solid #bfdbfe; margin-bottom: 6px; }
     .model-tag { display: inline-block; background: #f3e8ff; color: #6b21a8; font-weight: 600; font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; border: 1px solid #d8b4fe; margin-left: 4px; }
-    .risk-high { background-color: #fee2e2; color: #b91c1c; padding: 10px 14px; border-radius: 6px; font-weight: 700; border-left: 4px solid #dc2626; }
-    .risk-med { background-color: #fef3c7; color: #b45309; padding: 10px 14px; border-radius: 6px; font-weight: 700; border-left: 4px solid #d97706; }
-    .risk-low { background-color: #dcfce7; color: #15803d; padding: 10px 14px; border-radius: 6px; font-weight: 700; border-left: 4px solid #16a34a; }
+    .risk-high { background-color: #fee2e2; color: #b91c1c; padding: 10px 14px; border-radius: 6px; font-weight: 700; border-left: 4px solid #dc2626; margin-bottom: 10px; }
+    .risk-med { background-color: #fef3c7; color: #b45309; padding: 10px 14px; border-radius: 6px; font-weight: 700; border-left: 4px solid #d97706; margin-bottom: 10px; }
+    .risk-low { background-color: #dcfce7; color: #15803d; padding: 10px 14px; border-radius: 6px; font-weight: 700; border-left: 4px solid #16a34a; margin-bottom: 10px; }
     .action-box { background-color: #dcfce7; color: #14532d; padding: 12px 14px; border-radius: 6px; font-size: 0.9rem; border: 1px solid #bbf7d0; margin-bottom: 10px; }
     .chat-box { background-color: #f8fafc; color: #1e293b; padding: 10px 12px; border-radius: 6px; font-size: 0.86rem; border: 1px solid #cbd5e1; }
     </style>
@@ -56,19 +72,25 @@ st.markdown("""
 # FR 1: CUSTOMER DATA COLLECTION (Dual-CSV Multi-Modal Ingestion)
 # ==============================================================================
 def fr1_collect_customer_data(uploaded_orders_csv=None, uploaded_chats_csv=None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    if uploaded_orders_csv is not None:
-        orders_df = pd.read_csv(uploaded_orders_csv)
-    elif os.path.exists("data/clickstream_orders.csv"):
-        orders_df = pd.read_csv("data/clickstream_orders.csv")
-    else:
-        st.error("FR-1 Error: Missing 'data/clickstream_orders.csv'. Place files in `data/` or upload via sidebar.")
-        st.stop()
+    base_dir = os.path.dirname(os.path.abspath(__file__))
 
-    if uploaded_chats_csv is not None:
-        chats_df = pd.read_csv(uploaded_chats_csv)
-    elif os.path.exists("data/chat_transcripts.csv"):
-        chats_df = pd.read_csv("data/chat_transcripts.csv")
-    else:
+    def _resolve_csv(uploaded, relative_paths: list[str]) -> pd.DataFrame | None:
+        if uploaded is not None:
+            return pd.read_csv(uploaded)
+        for rel_path in relative_paths:
+            for candidate in (rel_path, os.path.join(base_dir, rel_path)):
+                if os.path.exists(candidate):
+                    return pd.read_csv(candidate)
+        return None
+
+    orders_df = _resolve_csv(uploaded_orders_csv, [os.path.join("data", "clickstream_orders.csv"), "clickstream_orders.csv"])
+    if orders_df is None:
+        st.error("FR-1 Error: Missing 'clickstream_orders.csv'. Place files in `data/` or project root, or upload via sidebar.")
+        st.stop()
+        return pd.DataFrame(), pd.DataFrame()
+
+    chats_df = _resolve_csv(uploaded_chats_csv, [os.path.join("data", "chat_transcripts.csv"), "chat_transcripts.csv"])
+    if chats_df is None:
         chats_df = pd.DataFrame(columns=["session_id", "chat_transcript"])
 
     return orders_df, chats_df
@@ -347,8 +369,8 @@ def fr6_fr7_ensemble_risk_and_explain(df: pd.DataFrame) -> pd.DataFrame:
 
     # Soft-voting ensemble blend (55% XGBoost + 45% Random Forest)
     ensemble_probs = 0.55 * xgb_probs + 0.45 * rf_probs
-    df["rf_prob"] = np.round(rf_probs * 100, 1)
-    df["xgb_prob"] = np.round(xgb_probs * 100, 1)
+    df["rf_prob"] = np.round(rf_probs.astype(float) * 100, 1)
+    df["xgb_prob"] = np.round(xgb_probs.astype(float) * 100, 1)
     df["risk_score"] = np.clip(np.round(ensemble_probs * 100).astype(int), 8, 98)
     df["risk_level"] = np.where(df["risk_score"] >= 75, "CRITICAL",
                        np.where(df["risk_score"] >= 45, "MODERATE", "LOW"))
@@ -499,7 +521,7 @@ with st.sidebar:
 full_df = run_ml_pipeline(up_csv, up_chats_csv)
 
 # Header
-hdr_l, hdr_r = st.columns([3.2, 1])
+hdr_l, hdr_r = st.columns([4, 1], vertical_alignment="center")
 with hdr_l:
     st.markdown('<div class="header-title">AI-Powered Customer Journey Friction & Recovery Assistant</div>', unsafe_allow_html=True)
     st.markdown('<div class="header-sub">TCS Retail AI Challenge | 7-Model ML Ensemble (LSTM • Isolation Forest • K-Means • BERT • RF • XGBoost • Contextual Bandits)</div>', unsafe_allow_html=True)
@@ -508,7 +530,7 @@ with hdr_r:
 
 # Top KPI Cards
 at_risk_df = full_df[full_df["risk_level"].isin(["CRITICAL", "MODERATE"])]
-k1, k2, k3, k4 = st.columns(4)
+k1, k2, k3, k4 = st.columns(4, gap="medium")
 with k1:
     with st.container(border=True):
         st.caption("FR-1 & FR-2 | Sessions Stitched")
@@ -541,7 +563,7 @@ tab1, tab2, tab3 = st.tabs([
 
 # TAB 1: LIVE SESSION INSPECTOR
 with tab1:
-    left_col, right_col = st.columns([1, 1.38], gap="medium")
+    left_col, right_col = st.columns([1, 1.25], gap="medium")
 
     with left_col:
         with st.container(border=True):
@@ -556,6 +578,7 @@ with tab1:
             st.markdown(f"💰 **Cart Value:** ₹{rec['cart_value_inr']:,.0f} ({rec['category']})")
             st.markdown(f"🖱️ **Telemetry:** {rec['pages_viewed']} views | {rec['time_on_checkout_sec']}s checkout | ETA {rec['delivery_eta_days']}d")
             st.markdown(f"💳 **Payment:** {rec['payment_method']} (`{rec['payment_status']}`)")
+            st.markdown(f"🔎 **Signals:** {rec['detected_friction_signals']}")
 
             st.divider()
             st.markdown(f'<span class="stage-pill">FR-5: FEEDBACK NLP</span><span class="model-tag">{rec["bert_backend"]}</span>', unsafe_allow_html=True)
@@ -572,10 +595,10 @@ with tab1:
             else:
                 st.markdown(f"<div class='risk-low'>✅ ENSEMBLE RISK: {rec['risk_score']}/100 ({rec['risk_level']}) — {rec['friction_category']}</div>", unsafe_allow_html=True)
 
-            m1, m2, m3 = st.columns(3)
-            m1.metric("XGBoost Prob", f"{rec['xgb_prob']}%")
-            m2.metric("Random Forest Prob", f"{rec['rf_prob']}%")
-            m3.metric("Isolation Forest", f"{rec['isoforest_score']}/100")
+            m1, m2, m3 = st.columns(3, gap="small")
+            m1.metric("XGBoost Prob", f"{rec['xgb_prob']:.1f}%")
+            m2.metric("Random Forest Prob", f"{rec['rf_prob']:.1f}%")
+            m3.metric("Isolation Forest", f"{rec['isoforest_score']:.1f}/100")
 
             st.markdown('<span class="stage-pill">FR-7: EXPLAINABLE AI</span><span class="model-tag">Feature Attribution</span>', unsafe_allow_html=True)
             st.write(rec["ai_explanation"])
@@ -591,21 +614,21 @@ with tab1:
 
             st.text_area("Personalized Recovery Message (Editable):", value=rec["drafted_recovery_msg"], height=85)
 
-            b1, b2 = st.columns(2)
+            b1, b2 = st.columns([1.35, 1], gap="small")
             with b1:
-                if st.button("🚀 Execute Bandit Recovery & Update Reward", type="primary", use_container_width=True):
+                if st.button("🚀 Execute Bandit Recovery & Update Reward", type="primary", width="stretch"):
                     with st.spinner("Dispatching action & logging Contextual Bandit reward signal..."):
                         time.sleep(0.6)
                     st.toast(f"Bandit reward updated for {rec['bandit_arm']}!", icon="🎯")
                     st.success(f"Dispatched via **{rec['automation_channel']}** (`{rec['bandit_arm']}` reward weight updated).")
             with b2:
-                if st.button("📌 Escalate to Stakeholder Team", use_container_width=True):
+                if st.button("📌 Escalate to Stakeholder Team", width="stretch"):
                     st.warning(f"Escalated to **{rec['target_stakeholder']}** with ML telemetry.")
 
 # TAB 2: ML ANALYTICS & CLUSTERING
 with tab2:
     st.subheader("FR-9: Multi-Model Risk Comparison & K-Means Friction Clusters")
-    c1, c2 = st.columns(2)
+    c1, c2 = st.columns(2, gap="medium")
     with c1:
         fig_cluster = px.scatter(
             full_df,
@@ -614,20 +637,33 @@ with tab2:
             size="cart_value_inr",
             color="friction_category",
             hover_data=["session_id", "kmeans_cluster_id", "isoforest_anomaly", "xgb_prob", "rf_prob"],
-            title="K-Means & Isolation Forest Risk Landscape (Checkout Time vs. Ensemble Risk)",
-            labels={"time_on_checkout_sec": "Checkout Dwell Time (sec)", "risk_score": "XGBoost+RF Risk Score"}
+            title="K-Means & Isolation Forest Risk Landscape<br><sup>Checkout Dwell Time vs. Ensemble Risk</sup>",
+            labels={"time_on_checkout_sec": "Checkout Dwell Time (sec)", "risk_score": "XGBoost+RF Risk Score"},
+            template="plotly_white",
+            height=430
         )
-        st.plotly_chart(fig_cluster, use_container_width=True)
+        fig_cluster.update_layout(
+            margin=dict(l=24, r=24, t=64, b=100),
+            legend=dict(orientation="h", yanchor="top", y=-0.24, xanchor="center", x=0.5, title=None)
+        )
+        st.plotly_chart(fig_cluster, width="stretch")
     with c2:
         fig_bar = px.bar(
             full_df,
             x="friction_category",
             y="cart_value_inr",
             color="risk_level",
-            title="Revenue at Risk by Friction Category (INR)",
-            color_discrete_map={"CRITICAL": "#dc2626", "MODERATE": "#d97706", "LOW": "#16a34a"}
+            title="Revenue at Risk by Friction Category<br><sup>Total Cart Value (INR)</sup>",
+            labels={"friction_category": "Friction Category", "cart_value_inr": "Cart Value (INR)"},
+            color_discrete_map={"CRITICAL": "#dc2626", "MODERATE": "#d97706", "LOW": "#16a34a"},
+            template="plotly_white",
+            height=430
         )
-        st.plotly_chart(fig_bar, use_container_width=True)
+        fig_bar.update_layout(
+            margin=dict(l=24, r=24, t=88, b=95),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, title=None)
+        )
+        st.plotly_chart(fig_bar, width="stretch")
 
     st.markdown("#### Live 7-Model Inference Matrix Across All Sessions")
     st.dataframe(
@@ -636,7 +672,8 @@ with tab2:
             "kmeans_cluster_id", "feedback_theme", "rf_prob", "xgb_prob", "risk_score",
             "bandit_arm", "recommended_action"
         ]],
-        use_container_width=True
+        width="stretch",
+        hide_index=True
     )
 
 # TAB 3: DATA GOVERNANCE
@@ -644,5 +681,6 @@ with tab3:
     st.subheader("FR-1 & FR-2: Raw Multi-Modal CSV Ingestion vs. Preprocessed Output")
     st.dataframe(
         full_df[["session_id", "raw_customer_id", "anonymized_user_id", "pages_viewed", "payment_status", "chat_transcript"]],
-        use_container_width=True
+        width="stretch",
+        hide_index=True
     )
